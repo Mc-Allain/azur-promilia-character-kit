@@ -24,23 +24,25 @@ function lineEl(line, ctx) {
   return h('div', { class: 'desc-line' + (isTagged(line) ? ' tagged' : ''), id: ctx.compact ? null : 'line-' + line.id }, lineTags(line), text);
 }
 
-// A part's description: lines in order, then one block per status ("While ◆ Ignition").
+// A part's description: lines in their written order. A "While ◆ status" line sits where it was
+// written, in a "While ◆ Ignition" box; back-to-back lines with the same status share one box.
 function descriptionBlock(char, part, ctx) {
-  const always = part.lines.filter((l) => !l.statusId).map((l) => lineEl(l, ctx)).filter(Boolean);
-  const byStatus = new Map();
-  for (const l of part.lines.filter((x) => x.statusId)) {
-    if (!byStatus.has(l.statusId)) byStatus.set(l.statusId, []);
-    byStatus.get(l.statusId).push(l);
+  const runs = [];
+  for (const l of part.lines) {
+    const el = lineEl(l, ctx);
+    if (!el) continue;
+    const last = runs[runs.length - 1];
+    if (last && last.statusId === l.statusId) last.els.push(el);
+    else runs.push({ statusId: l.statusId, els: [el] });
   }
-  if (!always.length && !byStatus.size) return h('p', { class: 'muted' }, 'No description yet.');
-  return h('div', { class: 'desc' },
-    always,
-    [...byStatus].map(([sid, list]) => {
-      const st = char.statuses.find((s) => s.id === sid);
-      return h('div', { class: 'effect-cond' },
-        h('div', { class: 'cond-head' }, 'While ', st ? makeStatusChip(char.id, st.id) : h('span', { class: 'muted' }, '(removed status)')),
-        list.map((l) => lineEl(l, ctx)).filter(Boolean));
-    }));
+  if (!runs.length) return h('p', { class: 'muted' }, 'No description yet.');
+  return h('div', { class: 'desc' }, runs.map(({ statusId, els }) => {
+    if (!statusId) return els;
+    const st = char.statuses.find((s) => s.id === statusId);
+    return h('div', { class: 'effect-cond' },
+      h('div', { class: 'cond-head' }, 'While ', st ? makeStatusChip(char.id, st.id) : h('span', { class: 'muted' }, '(removed status)')),
+      els);
+  }));
 }
 
 // What the whole skill does, at a glance: purposes + seals across all its parts.
