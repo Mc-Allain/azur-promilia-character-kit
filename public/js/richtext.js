@@ -76,11 +76,12 @@ export function decorateChip(c, ctx = {}, mode = 'view') {
     if (st?.element) c.style.setProperty('--c', elOf(st.element).color);
     else if (ch) c.style.setProperty('--c', elOf(ch.element).color);
   } else if (c.classList.contains('element-chip')) {
-    // an element link: "🔥 Fire" in its colour (stored as an id, so it always shows the current name)
+    // an element link: "🔥 Fire Element" in its colour (stored as an id, so it always shows the current name)
     const known = !!EL[c.dataset.element] || c.dataset.element === ANY_SEAL.id;
     const e = sealElOf(c.dataset.element);
     c.classList.toggle('missing', !known);
-    c.textContent = known ? `${e.icon} ${e.name}` : '(unknown element)';
+    // "Non-Elemental" already says it: no "Element" suffix there
+    c.textContent = known ? `${e.icon} ${e.name}${/elemental$/i.test(e.name) ? '' : ' Element'}` : '(unknown element)';
     c.style.setProperty('--c', e.color);
   } else if (c.classList.contains('ref-chip')) {
     // a link to an archived character (or its skills): "Unknown (Archived)" — admins see "<Name> (Archived)"
