@@ -1,7 +1,7 @@
 import { h, elBadge, typeBadge } from './util.js';
 import { elOf, sealElOf, CAT, PURPOSE, CATEGORIES, STRONG, weakTo } from './constants.js';
 import { renderRich, isEmptyHtml, levelCount, makeStatusChip, makeRefChip } from './richtext.js';
-import { skillName, partsOf, lineLabel, skillElement } from './store.js';
+import { skillName, partsOf, lineLabel, skillElement, activeCharacters } from './store.js';
 
 // a seal tag: { seal: 'provide' | 'consume', element }
 const sealChip = (s) => {
@@ -127,6 +127,69 @@ export function charMini(c) {
         const subs = cat.subs.length ? ` (${parts.map((p) => p.subcategory).join(', ')})` : '';
         return h('div', {}, h('span', { class: 'muted' }, cat.name + ': '), (skillName(c, { category: cat.id }) || 'Untitled') + subs);
       })));
+}
+
+/* ---------- auto kit summary (character page, Summary tab) ----------
+ * Worked out from what the kit links to, so it is never edited by hand:
+ *  - Seals: every Provide / Consume seal tag, and the skill lines that carry it
+ *  - Statuses: lines that link the status (◆ link in their text), lines marked "While ◆ status",
+ *    and other characters' lines that link it
+ *  - Skills at a glance: each skill's element and the purpose tags used across its parts */
+const statusLinks = (html) => {
+  if (!html || !html.includes('status-chip')) return [];
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  return [...d.querySelectorAll('.status-chip')].map((x) => ({ char: x.dataset.char, status: x.dataset.status }));
+};
+// one skill link per part that has matching lines (pointing at just those lines), in kit order
+function partRefs(chars, match) {
+  const out = [];
+  for (const ch of chars) for (const cat of CATEGORIES) for (const p of partsOf(ch, cat.id)) {
+    const ids = p.lines.filter((l) => match(l)).map((l) => l.id);
+    if (ids.length) out.push(makeRefChip(ch.id, p.id, 'view', ids));
+  }
+  return out;
+}
+const sumSection = (title, rows) => h('div', { class: 'sum-section' }, h('h3', {}, title), rows);
+const sumRow = (label, items) => h('div', { class: 'sum-row' }, h('div', { class: 'sum-label' }, label), h('div', { class: 'sum-items' }, items));
+
+export function kitSummary(c) {
+  const sections = [];
+
+  const seals = new Map();
+  c.skills.flatMap((p) => p.lines).flatMap((l) => l.seals).forEach((s) => seals.set(`${s.seal}|${s.element}`, s));
+  const sealRows = [...seals.values()]
+    .sort((a, b) => (a.seal === b.seal ? 0 : a.seal === 'provide' ? -1 : 1))
+    .map((s) => sumRow(sealChip(s), partRefs([c], (l) => l.seals.some((x) => x.seal === s.seal && x.element === s.element))));
+  if (sealRows.length) sections.push(sumSection('Seals', sealRows));
+
+  if (c.statuses.length) {
+    const others = activeCharacters().filter((x) => x.id !== c.id);
+    sections.push(sumSection('Statuses', c.statuses.map((st) => {
+      const linksIt = (l) => statusLinks(l.text).some((x) => x.char === c.id && x.status === st.id);
+      const rows = [
+        ['Applied / mentioned in', partRefs([c], linksIt)],
+        ['While active', partRefs([c], (l) => l.statusId === st.id)],
+        ['Referenced by other characters', partRefs(others, linksIt)],
+      ].filter(([, refs]) => refs.length);
+      return h('div', { class: 'sum-status' },
+        h('div', { class: 'sum-status-head' }, makeStatusChip(c.id, st.id), st.element ? [' ', elBadge(st.element)] : null),
+        rows.length ? rows.map(([label, refs]) => sumRow(label, refs)) : h('p', { class: 'muted small' }, 'Not linked in any skill yet.'));
+    })));
+  }
+
+  const skillRows = CATEGORIES.filter((cat) => partsOf(c, cat.id).length || c.skillNames[cat.id]).map((cat) => {
+    const used = new Set(partsOf(c, cat.id).flatMap((p) => p.lines.flatMap((l) => l.purposes)));
+    const purposes = Object.keys(PURPOSE).filter((id) => used.has(id));
+    return sumRow(
+      h('span', { class: 'sum-skill' }, h('b', {}, skillName(c, { category: cat.id }) || 'Untitled skill'), ' ',
+        h('span', { class: 'muted' }, cat.name), ' ', elBadge(skillElement(c, cat.id))),
+      purposes.length ? purposes.map(purposePill) : h('span', { class: 'muted small' }, 'No purpose tags'));
+  });
+  if (skillRows.length) sections.push(sumSection('Skills at a glance', skillRows));
+
+  if (!sections.length) return null;
+  return h('div', { class: 'kit-summary' }, sections, h('p', { class: 'hint sum-note' }, 'Generated from the kit’s tags and links.'));
 }
 
 export { makeRefChip };

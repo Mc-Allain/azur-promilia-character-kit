@@ -6,7 +6,7 @@ import {
   isArchivedChar, archivedCharLabel, activeCharacters, skillElement, resolveSkill, skillSlots,
 } from './store.js';
 import { createEditor, renderRich, isEmptyHtml, makeRefChip, chooseLines } from './richtext.js';
-import { skillCard } from './cards.js';
+import { skillCard, kitSummary } from './cards.js';
 import { initPopover, hidePopover } from './popover.js';
 import { viewLogin, viewReview, viewUsers, viewMySubmissions } from './admin.js';
 
@@ -386,15 +386,15 @@ function newCharacter() {
 
 /* ================= character view ================= */
 /* ---------- character page tabs (also used in the editor) ----------
- * The selected tab lives in the page address: ?tab=kit|status|order|teams&cat=<skill category>.
+ * The selected tab lives in the page address: ?tab=summary|kit|status|order|teams&cat=<skill category>.
  * The Overview is not a tab: it sits above the tabs.
  * A link to a skill (?skill=<part>[&lines=...]) opens the Kit tab on that skill's category. */
-const CHAR_TABS = [['kit', 'Kit'], ['status', 'Status'], ['order', 'Skill Order'], ['teams', 'Teams']];
+const CHAR_TABS = [['summary', 'Summary'], ['kit', 'Kit'], ['status', 'Status'], ['order', 'Skill Order'], ['teams', 'Teams']];
 function charTabState(c, q, allowed) {
   const focusPart = q.get('skill') ? resolveSkill(c, q.get('skill')) : null;
-  // Kit opens by default (old ?tab=overview links land there too)
-  let tab = focusPart ? 'kit' : (q.get('tab') || 'kit');
-  if (!allowed.includes(tab)) tab = 'kit';
+  // the first tab opens by default (Summary on the page, Kit in the editor); a link to a skill opens Kit
+  let tab = focusPart ? 'kit' : (q.get('tab') || allowed[0]);
+  if (!allowed.includes(tab)) tab = allowed[0];
   let cat = focusPart?.category || q.get('cat');
   if (!CAT[cat]) cat = (CATEGORIES.find((x) => partsOf(c, x.id).length) || CATEGORIES[0]).id;
   return { tab, cat };
@@ -437,7 +437,10 @@ function viewCharacter(id, q) {
   app.append(tabBar(CHAR_TABS.map(([t, label]) => [t, label, counts[t]]), tab, (t) => go(t), 'char-tabs'));
 
   const panel = h('section', { class: 'card tab-panel', style: { '--c': e.color } });
-  if (tab === 'kit') {
+  if (tab === 'summary') {
+    // auto-generated from the kit's links and tags: seals, statuses, skills at a glance
+    panel.append(kitSummary(c) || h('p', { class: 'muted' }, 'Nothing to summarize yet.'));
+  } else if (tab === 'kit') {
     const has = partsOf(c, cat).length || c.skillNames[cat];
     panel.append(categoryTabs(c, cat, (k) => go('kit', k)),
       has ? skillCard(c, cat) : h('p', { class: 'muted' }, `No ${CAT[cat].name} yet.`));
@@ -462,7 +465,8 @@ function viewCharacter(id, q) {
 }
 
 /* ================= character editor ================= */
-const EDIT_TABS = CHAR_TABS.filter(([t]) => t !== 'teams'); // teams are edited on their own pages
+// teams are edited on their own pages; the summary is generated, so it has nothing to edit
+const EDIT_TABS = CHAR_TABS.filter(([t]) => t !== 'teams' && t !== 'summary');
 function editCharacter(id, q) {
   const c = getChar(id);
   if (!c) return notFound('Character');
