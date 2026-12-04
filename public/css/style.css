@@ -115,7 +115,7 @@ select:disabled { opacity: .45; }
 .lv-sel { padding: 3px 6px; font-size: 12px; }
 .effects { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .effect .rich { color: #cfd5df; }
-/* tabs: character page (Kit / Status / Skill Order / Overview / Teams) and skill categories */
+/* tabs: character page (Kit / Status / Skill Order / Teams; the Overview sits above them) and skill categories */
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 .tab { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1px solid transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 10px 10px 0 0; cursor: pointer; }
 .tab:hover { color: var(--text); background: var(--panel2); }

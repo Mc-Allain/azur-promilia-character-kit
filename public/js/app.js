@@ -386,14 +386,15 @@ function newCharacter() {
 
 /* ================= character view ================= */
 /* ---------- character page tabs (also used in the editor) ----------
- * The selected tab lives in the page address: ?tab=kit|status|order|overview|teams&cat=<skill category>.
+ * The selected tab lives in the page address: ?tab=kit|status|order|teams&cat=<skill category>.
+ * The Overview is not a tab: it sits above the tabs.
  * A link to a skill (?skill=<part>[&lines=...]) opens the Kit tab on that skill's category. */
-const CHAR_TABS = [['overview', 'Overview'], ['kit', 'Kit'], ['status', 'Status'], ['order', 'Skill Order'], ['teams', 'Teams']];
+const CHAR_TABS = [['kit', 'Kit'], ['status', 'Status'], ['order', 'Skill Order'], ['teams', 'Teams']];
 function charTabState(c, q, allowed) {
   const focusPart = q.get('skill') ? c.skills.find((s) => s.id === q.get('skill')) : null;
-  // Overview is the first tab and opens by default; a link to a skill opens Kit
-  let tab = focusPart ? 'kit' : (q.get('tab') || 'overview');
-  if (!allowed.includes(tab)) tab = 'overview';
+  // Kit opens by default (old ?tab=overview links land there too)
+  let tab = focusPart ? 'kit' : (q.get('tab') || 'kit');
+  if (!allowed.includes(tab)) tab = 'kit';
   let cat = focusPart?.category || q.get('cat');
   if (!CAT[cat]) cat = (CATEGORIES.find((x) => partsOf(c, x.id).length) || CATEGORIES[0]).id;
   return { tab, cat };
@@ -429,6 +430,9 @@ function viewCharacter(id, q) {
       h('div', { class: 'badges' }, elBadge(c.element), c.element2 ? elBadge(c.element2) : null, typeBadge(c.type))),
     canManageCharacters() ? h('div', { class: 'hero-actions' }, characterArchiveButton(c), h('a', { class: 'btn primary', href: `#/character/${c.id}/edit?tab=${tab}&cat=${cat}` }, '✎ Edit')) : null));
 
+  // the overview sits above the tabs, not in one
+  if (!isEmptyHtml(c.overview)) app.append(h('section', { class: 'card char-overview', style: { '--c': e.color } }, renderRich(c.overview, { charId: c.id })));
+
   const counts = { status: c.statuses.length, order: c.skillOrder.length, teams: teams.length };
   app.append(tabBar(CHAR_TABS.map(([t, label]) => [t, label, counts[t]]), tab, (t) => go(t), 'char-tabs'));
 
@@ -446,8 +450,6 @@ function viewCharacter(id, q) {
       : h('p', { class: 'muted' }, 'No statuses yet.'));
   } else if (tab === 'order') {
     panel.append(c.skillOrder.length ? stepsView(c.skillOrder, () => c.id, 'then') : h('p', { class: 'muted' }, 'No skill order yet.'));
-  } else if (tab === 'overview') {
-    panel.append(isEmptyHtml(c.overview) ? h('p', { class: 'muted' }, 'No overview yet.') : renderRich(c.overview, { charId: c.id }));
   } else {
     panel.append(teams.length
       ? h('div', { class: 'grid' }, teams.map((t) => h('a', { class: 'tile team-tile', href: '#/team/' + t.id },
@@ -498,6 +500,8 @@ function editCharacter(id, q) {
         c.element2, (v) => { c.element2 = v; save(); }), 'Optional'),
       field('Type', selectEl(TYPES.map((t) => ({ value: t, label: t })), c.type, (v) => { c.type = v; save(); }))),
     h('p', { class: 'hint' }, 'Strong / weak matchups come from each skill’s element, set per skill category in the Kit tab.')));
+  // the overview also stays above the tabs
+  app.append(card('Overview', createEditor({ html: c.overview, ctx: { charId: c.id }, placeholder: 'Role, playstyle, key notes…', onChange: (v) => { c.overview = v; save(); } })));
 
   const counts = { status: c.statuses.length, order: c.skillOrder.length };
   app.append(tabBar(EDIT_TABS.map(([t, label]) => [t, label, counts[t]]), tab, (t) => go(t), 'char-tabs'));
@@ -530,12 +534,10 @@ function editCharacter(id, q) {
       h('p', { class: 'hint' }, 'Statuses are named after this kit (e.g. "Ignition"). Renaming one updates every place it is referenced. Description lines can be marked "While ◆ status".'),
       stWrap,
       h('button', { type: 'button', class: 'btn', onclick: () => { c.statuses.push({ id: uid('st'), name: 'New Status', description: '' }); save(); rerender(); } }, '+ Add status'));
-  } else if (tab === 'order') {
+  } else {
     panel.append(
       h('p', { class: 'hint' }, 'The order to use this character\'s skills/attacks. “+ AND” uses several skills together as one move (they share the tags). “+ OR” adds an alternative option with its own skills, tags and description. The step note (optional) applies to the whole step.'),
       stepsEditor(c.skillOrder, c, { charId: c.id }, 'then', 'so'));
-  } else {
-    panel.append(field('Overview', createEditor({ html: c.overview, ctx: { charId: c.id }, placeholder: 'Role, playstyle, key notes…', onChange: (v) => { c.overview = v; save(); } })));
   }
   app.append(panel);
 }
