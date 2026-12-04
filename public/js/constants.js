@@ -47,7 +47,7 @@ export const catLabel = (cat, sub) => {
 
 export const PURPOSES = [
   { id: 'damage', name: 'Damage' },
-  { id: 'buff', name: 'Amplify/Buff' },
+  { id: 'buff', name: 'Amplify/Buff/Status' }, // "Status" was merged into it (2026-12-04)
   { id: 'debuff', name: 'Debuff' },
   { id: 'heal', name: 'Heal' },
 ];

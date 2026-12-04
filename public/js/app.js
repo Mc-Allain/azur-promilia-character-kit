@@ -673,7 +673,7 @@ function partEditor(c, s, cat) {
         line.purposes.map((_, k) => purposeTag(line, k)),
         line.seals.map((_, k) => sealTag(line, k)),
         h('button', {
-          type: 'button', class: 'btn sm', title: 'Tag what this line does: Damage, Amplify/Buff, Debuff or Heal',
+          type: 'button', class: 'btn sm', title: 'Tag what this line does: Damage, Amplify/Buff/Status, Debuff or Heal',
           onclick: () => { line.purposes.push(PURPOSES.find((p) => !line.purposes.includes(p.id))?.id || 'damage'); save(); rerender(); },
         }, '+ Purpose'),
         h('button', {
@@ -693,7 +693,7 @@ function partEditor(c, s, cat) {
     h('p', { class: 'hint' }, 'Define multipliers once, then insert them into text with {x} Variable. Viewers pick the skill level and the numbers update.'),
     vars,
     h('h4', { class: 'sec' }, 'Description'),
-    h('p', { class: 'hint' }, 'Write the description as lines. Tag a line with what it does (+ Purpose: Damage, Amplify/Buff, Debuff, Heal) and any seals it provides or consumes (+ Seal), several of each allowed, and choose “While ◆ status” if it only applies then. Untagged lines are plain description.'),
+    h('p', { class: 'hint' }, 'Write the description as lines. Tag a line with what it does (+ Purpose: Damage, Amplify/Buff/Status, Debuff, Heal) and any seals it provides or consumes (+ Seal), several of each allowed, and choose “While ◆ status” if it only applies then. Untagged lines are plain description.'),
     lines,
     h('button', {
       type: 'button', class: 'btn sm', onclick: () => {

@@ -81,7 +81,9 @@ function upgradeGroups(t) {
  * line = { id, text, statusId, purposes: ['damage', ...], seals: [{ seal: 'provide'|'consume', element }] }
  * Purpose tags and seal tags are separate. */
 const PURPOSE_IDS = new Set(['damage', 'buff', 'debuff', 'heal']);
-export const cleanPurposes = (list) => [...new Set((Array.isArray(list) ? list : []).filter((p) => PURPOSE_IDS.has(p)))];
+// the short-lived "status" purpose (2026-12-04) was merged into Amplify/Buff/Status (id "buff")
+const PURPOSE_ALIAS = { status: 'buff' };
+export const cleanPurposes = (list) => [...new Set((Array.isArray(list) ? list : []).map((p) => PURPOSE_ALIAS[p] || p).filter((p) => PURPOSE_IDS.has(p)))];
 export function cleanSeals(list) {
   const seen = new Set();
   return (Array.isArray(list) ? list : [])
