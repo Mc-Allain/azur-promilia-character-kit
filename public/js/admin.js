@@ -1,6 +1,6 @@
 // Login (reached only by typing #/login), admin review queue, user management, contributor submissions.
 import { h, field, selectEl, elBadge, openModal } from './util.js';
-import { store, api, load, getChar, getTeam, skillTitle, normalizeTeam, lineLabel } from './store.js';
+import { store, api, load, getChar, getTeam, skillTitle, normalizeTeam, lineLabel, resolveSkill } from './store.js';
 import { skillCard } from './cards.js';
 import { renderRich, isEmptyHtml } from './richtext.js';
 import { elOf, CATEGORIES, KIBO_SKILL_ID } from './constants.js';
@@ -105,7 +105,7 @@ function preview(kind, cur, next) {
         h('ol', {}, g.steps.map((s) => {
           const ch = getChar(g.characterId);
           const name = (x) => {
-            const sk = ch?.skills.find((p) => p.id === x.skillId);
+            const sk = resolveSkill(ch, x.skillId);
             const lines = sk && x.lineIds?.length ? lineLabel(sk, x.lineIds) : '';
             return x.skillId === KIBO_SKILL_ID ? '🐾 Kibo Skill' : sk ? skillTitle(ch, sk) + (lines ? ` › ${lines}` : '') : x.skillId;
           };

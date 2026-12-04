@@ -3,8 +3,8 @@
 //   <span class="status-chip" data-char data-status>  -> dynamic status name (renames propagate)
 //   <span class="ref-chip" data-char [data-skill]>    -> link to a character or one of its skills (hover card)
 import { h, showMenu, openModal, selectEl, field } from './util.js';
-import { store, getChar, getSkill, getStatus, skillTitle, partsOf, lineLabel, isArchivedChar, archivedCharLabel, activeCharacters } from './store.js';
-import { elOf, EL, ELEMENTS, ANY_SEAL, sealElOf, CATEGORIES } from './constants.js';
+import { store, getChar, getSkill, getStatus, skillTitle, skillSlots, lineLabel, isArchivedChar, archivedCharLabel, activeCharacters } from './store.js';
+import { elOf, EL, ELEMENTS, ANY_SEAL, sealElOf, CATEGORIES, CAT } from './constants.js';
 
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI', 'HR', 'SPAN', 'H3', 'H4', 'BLOCKQUOTE']);
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'SVG', 'MATH', 'TEMPLATE', 'NOSCRIPT', 'IMG', 'VIDEO', 'AUDIO']);
@@ -278,7 +278,8 @@ export function pickReference(defaultCharId, onPick) {
     const c = getChar(cid);
     skSel.replaceChildren(
       h('option', { value: '' }, '— Whole character / kit —'),
-      ...CATEGORIES.flatMap((cat) => partsOf(c, cat.id).map((s) => h('option', { value: s.id }, `${cat.name}: ${skillTitle(c, s)}`))));
+      // every slot, even one with no name or description yet (it links by slot until it is added)
+      ...skillSlots(c).map((s) => h('option', { value: s.id }, `${CAT[s.category].name}: ${skillTitle(c, s)}${s.empty ? ' (empty)' : ''}`)));
     showLines();
   };
   const first = getChar(defaultCharId) ? defaultCharId : chars[0].id;

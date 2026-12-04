@@ -251,7 +251,33 @@ export const isArchivedChar = (id) => !!(store.db.archivedCharacterIds?.includes
 export const archivedCharLabel = (id) => { const c = getChar(id); return c ? `${c.name} (Archived)` : 'Unknown (Archived)'; };
 // Characters that can be picked in teams, links and lists (archived ones are left out)
 export const activeCharacters = () => store.db.characters.filter((c) => !c.archived);
-export const getSkill = (cid, sid) => getChar(cid)?.skills.find((s) => s.id === sid);
+/* A skill can be linked before it is filled in: "slot:<category>:<subcategory>" points at a category /
+ * subcategory instead of a part. It resolves to the part once that is added, and until then to an
+ * empty stand-in part ({ empty: true }: no name, no lines), so links, hover cards and pickers work. */
+export const SLOT_PREFIX = 'slot:';
+export const slotId = (category, sub = '') => `${SLOT_PREFIX}${category}:${sub}`;
+const findPart = (char, category, sub) => char.skills.find((s) => s.category === category && (s.subcategory || '') === sub);
+export function resolveSkill(char, sid) {
+  if (!char || !sid) return undefined;
+  if (!String(sid).startsWith(SLOT_PREFIX)) return char.skills.find((s) => s.id === sid);
+  const rest = sid.slice(SLOT_PREFIX.length);
+  const i = rest.indexOf(':');
+  const category = i < 0 ? rest : rest.slice(0, i);
+  const sub = i < 0 ? '' : rest.slice(i + 1);
+  const cat = CAT[category];
+  if (!cat || (cat.subs.length ? !cat.subs.includes(sub) : sub)) return undefined;
+  return findPart(char, category, sub) || { id: sid, category, subcategory: sub, variables: [], lines: [], empty: true };
+}
+export const getSkill = (cid, sid) => resolveSkill(getChar(cid), sid);
+// Every skill slot of a character, in kit order: its parts, and an empty stand-in for each one not added yet.
+export function skillSlots(char) {
+  if (!char) return [];
+  return Object.values(CAT).flatMap((cat) => {
+    const slots = (cat.subs.length ? cat.subs : ['']).map((sub) => findPart(char, cat.id, sub) || resolveSkill(char, slotId(cat.id, sub)));
+    const extra = char.skills.filter((s) => s.category === cat.id && !slots.includes(s)); // parts outside the usual subcategories
+    return [...slots, ...extra];
+  });
+}
 export const getStatus = (cid, sid) => getChar(cid)?.statuses.find((s) => s.id === sid);
 
 // The element of a category's skill: chosen per category, otherwise the character's primary element.

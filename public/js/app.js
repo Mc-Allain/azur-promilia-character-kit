@@ -3,7 +3,7 @@ import { ELEMENTS, elOf, sealElOf, ANY_SEAL, KIBO_SKILL_ID, STRONG, weakTo, TYPE
 import {
   store, load, save, removeEntity, api, getChar, getTeam, getSkill, fetchTeam, isAdmin, canEdit, canManageCharacters, canManageTeam,
   pendingFor, skillTitle, partsOf, partSeals, lineLabel, edit, beginEdit, discardEdit, commitEdit, hasUnsaved,
-  isArchivedChar, archivedCharLabel, activeCharacters, skillElement,
+  isArchivedChar, archivedCharLabel, activeCharacters, skillElement, resolveSkill, skillSlots,
 } from './store.js';
 import { createEditor, renderRich, isEmptyHtml, makeRefChip, chooseLines } from './richtext.js';
 import { skillCard } from './cards.js';
@@ -262,12 +262,12 @@ function branchesEditor(step, char, ctx) {
     b.skills.forEach((x, k) => {
       if (k) skillRows.push(h('div', { class: 'and-line' }, h('span', { class: 'and-sep' }, 'AND')));
       // "Lines: All" / "Lines: L2, L3" — specific description lines of the chosen part
-      const part = char && x.skillId && x.skillId !== KIBO_SKILL_ID ? char.skills.find((s) => s.id === x.skillId) : null;
+      const part = char && x.skillId && x.skillId !== KIBO_SKILL_ID ? resolveSkill(char, x.skillId) : null;
       const chosen = part ? lineLabel(part, x.lineIds) : '';
       skillRows.push(h('div', { class: 'opt-row' },
         selectEl([{ value: '', label: char ? '— choose a skill —' : '— choose a character first —' }, ...partOptions(char)], x.skillId,
           (v) => { x.skillId = v; x.lineIds = []; save(); rerender(); }, { class: 'opt-skill' }),
-        part ? h('button', {
+        part && !part.empty ? h('button', {
           type: 'button', class: 'btn sm lines-btn' + (chosen ? ' on' : ''), title: 'Link specific lines of this skill part',
           onclick: () => chooseLines(char, part, x.lineIds, (ids) => { x.lineIds = ids; save(); rerender(); }),
         }, `Lines: ${chosen || 'All'}`) : null,
@@ -391,7 +391,7 @@ function newCharacter() {
  * A link to a skill (?skill=<part>[&lines=...]) opens the Kit tab on that skill's category. */
 const CHAR_TABS = [['kit', 'Kit'], ['status', 'Status'], ['order', 'Skill Order'], ['teams', 'Teams']];
 function charTabState(c, q, allowed) {
-  const focusPart = q.get('skill') ? c.skills.find((s) => s.id === q.get('skill')) : null;
+  const focusPart = q.get('skill') ? resolveSkill(c, q.get('skill')) : null;
   // Kit opens by default (old ?tab=overview links land there too)
   let tab = focusPart ? 'kit' : (q.get('tab') || 'kit');
   if (!allowed.includes(tab)) tab = 'kit';
@@ -551,11 +551,12 @@ function renameVar(s, oldKey, newKey) {
 // The fixed Kibo (pet companion) skill is offered for every character at the end.
 function partOptions(c) {
   // "Blazing Strikes · Charge Attack"; categories without parts get their category name: "Inferno Bloom (Star Extreme Skill)"
+  // Every slot is listed, even one with no name or description yet ("(empty)"): it links by slot until it is added.
   return [
-    ...CATEGORIES.flatMap((cat) => partsOf(c, cat.id).map((s) => ({
+    ...skillSlots(c).map((s) => ({
       value: s.id,
-      label: cat.subs.length ? skillTitle(c, s) : `${skillTitle(c, s)} (${cat.name})`,
-    }))),
+      label: (CAT[s.category].subs.length ? skillTitle(c, s) : `${skillTitle(c, s)} (${CAT[s.category].name})`) + (s.empty ? ' (empty)' : ''),
+    })),
     { value: KIBO_SKILL_ID, label: '🐾 Kibo Skill' },
   ];
 }
@@ -943,8 +944,10 @@ document.addEventListener('click', (e) => {
   const c = e.target.closest('.ref-chip');
   // links to removed characters, or archived ones you can't see, go nowhere
   if (!c || c.closest('[contenteditable="true"]') || c.classList.contains('missing') || !getChar(c.dataset.char)) return;
+  // a link to a skill slot goes to its part once it exists (so the page can scroll to it)
+  const sk = c.dataset.skill ? getSkill(c.dataset.char, c.dataset.skill) : null;
   location.hash = c.dataset.skill
-    ? `#/character/${c.dataset.char}?skill=${c.dataset.skill}${c.dataset.lines ? `&lines=${c.dataset.lines}` : ''}`
+    ? `#/character/${c.dataset.char}?skill=${sk && !sk.empty ? sk.id : c.dataset.skill}${c.dataset.lines ? `&lines=${c.dataset.lines}` : ''}`
     : `#/character/${c.dataset.char}`;
 });
 
