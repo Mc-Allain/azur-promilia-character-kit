@@ -130,7 +130,7 @@ module.exports = () => ({
         {
           id: 'sk_rime_jg',
           category: 'flash',
-          subcategory: 'Just Guard',
+          subcategory: 'Just Parry/Just Guard',
           variables: [{ id: 'v12', key: 'red', label: 'ATK Reduction', values: lv('15%', '16%', '17%', '18%', '20%') }],
           description: `A perfect guard reflects frost, reducing the attacker's ATK by ${v('red')} for 6s.`,
           effects: [{ id: 'e12', purpose: 'debuff', seal: 'none', sealElement: 'ice', statusId: '', text: '' }],

@@ -35,7 +35,7 @@ export const CATEGORIES = [
   { id: 'normal', name: 'Normal Attack', subs: ['Normal Attack', 'Charge Attack', 'Dash Attack', 'Jump Attack'] },
   { id: 'resonance', name: 'Star Resonance Skill', subs: ['Star Resonance Skill', 'Starlink Attack'] },
   { id: 'extreme', name: 'Star Extreme Skill', subs: [] },
-  { id: 'flash', name: 'Star Flash Skill', subs: ['Star Flash Intro', 'Star Flash Outro', 'Counter', 'Just Guard'] },
+  { id: 'flash', name: 'Star Flash Skill', subs: ['Star Flash Intro', 'Star Flash Outro', 'Counter', 'Just Parry/Just Guard'] },
   { id: 'innate', name: 'Innate Skill', subs: [] },
 ];
 export const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));

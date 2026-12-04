@@ -133,6 +133,8 @@ select:disabled { opacity: .45; }
 /* kit: one card per category skill, with a section per part (subcategory) */
 .kit-stack { display: flex; flex-direction: column; gap: 16px; }
 .skill-card .skill-head h4 { font-size: 18px; }
+.skill-el { margin: 4px 0 0; }
+.skill-matchup { margin: 6px 0 0; font-size: 13px; }
 .skill-summary { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .skill-part { margin-top: 12px; scroll-margin-top: 120px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); overflow: hidden; }
 .skill-part.flash { animation: flash 1.6s ease-out; }
@@ -367,6 +369,10 @@ tr.inactive td { opacity: .5; }
 .archived-badge { font-size: 10.5px; font-weight: 700; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: rgba(139,150,168,.18); color: var(--muted); vertical-align: middle; }
 .tile.is-archived { opacity: .75; border-left-style: dashed; }
 .banner.archived-banner { background: color-mix(in srgb, var(--muted) 10%, var(--panel)); border-color: var(--line); color: #cbd5e1; }
+.element-chip { display: inline-block; color: var(--c); font-weight: 700; padding: 0 6px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent); white-space: nowrap; line-height: 1.4; cursor: pointer; }
+.editor .element-chip { cursor: default; }
+.status-item h4 .badge { vertical-align: middle; font-size: 11px; }
+
 /* archived characters: "Unknown (Archived)" */
 .ref-chip.archived-ref { color: var(--muted); background: rgba(139,150,168,.12); border: 1px dashed rgba(139,150,168,.5); cursor: default; }
 .ref-chip.archived-ref::before { content: '◌ '; }

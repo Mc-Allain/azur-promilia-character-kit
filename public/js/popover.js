@@ -1,10 +1,11 @@
 // Hover cards for reference, status and variable chips anywhere on the page.
-import { h } from './util.js';
+import { h, elBadge } from './util.js';
 import { getChar, getSkill, getStatus, skillTitle } from './store.js';
-import { skillCard, charMini } from './cards.js';
+import { skillCard, charMini, skillMatchup } from './cards.js';
+import { EL, ANY_SEAL } from './constants.js';
 import { renderRich } from './richtext.js';
 
-const SEL = '.ref-chip,.status-chip,.var-chip';
+const SEL = '.ref-chip,.status-chip,.var-chip,.element-chip';
 let pop, hideT, cur;
 
 export function hidePopover() {
@@ -62,7 +63,16 @@ function build(c) {
     const ch = getChar(c.dataset.char);
     const st = getStatus(c.dataset.char, c.dataset.status);
     if (!st) return null;
-    return h('div', {}, h('div', { class: 'kicker' }, `Status · ${ch.name}`), h('h4', {}, st.name), renderRich(st.description, { charId: ch.id }));
+    return h('div', {}, h('div', { class: 'kicker' }, `Status · ${ch.name}`),
+      h('h4', {}, st.name, st.element ? [' ', elBadge(st.element)] : null),
+      renderRich(st.description, { charId: ch.id }));
+  }
+  // an element link: its strong / weak ("Any" has none)
+  if (c.classList.contains('element-chip')) {
+    const id = c.dataset.element;
+    if (id === ANY_SEAL.id) return h('div', {}, h('div', { class: 'kicker' }, 'Element'), h('h4', {}, `${ANY_SEAL.icon} Any element`));
+    if (!EL[id]) return null;
+    return h('div', {}, h('div', { class: 'kicker' }, 'Element'), h('h4', {}, elBadge(id)), skillMatchup(id));
   }
   const s = c._skill;
   const v = s?.variables.find((x) => x.key === c.dataset.var);

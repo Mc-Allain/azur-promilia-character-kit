@@ -133,11 +133,15 @@ export function normalize(db) {
   db.characters = db.characters.filter((c) => !stub(c));
   for (const c of db.characters) {
     c.statuses ??= []; c.skills ??= [];
+    c.statuses.forEach((st) => { st.element ??= ''; }); // optional status element
     c.overview ??= ''; c.element ??= 'none'; c.type ??= 'Explosion';
     c.skillNames = c.skillNames && typeof c.skillNames === 'object' ? c.skillNames : {};
+    c.skillElements = c.skillElements && typeof c.skillElements === 'object' ? c.skillElements : {}; // per category; missing = primary
+    c.element2 ??= ''; // optional secondary element
     c.skillOrder = (Array.isArray(c.skillOrder) ? c.skillOrder : []).map((s, i) => upgradeStep(s, i, 'o'));
     for (const s of c.skills) {
       s.variables ??= []; s.subcategory ??= '';
+      if (s.category === 'flash' && s.subcategory === 'Just Guard') s.subcategory = 'Just Parry/Just Guard'; // renamed 2026-12-03
       s.lines = upgradeLines(s);
       delete s.description; delete s.effects;
       for (const v of s.variables) {
@@ -243,6 +247,8 @@ export const activeCharacters = () => store.db.characters.filter((c) => !c.archi
 export const getSkill = (cid, sid) => getChar(cid)?.skills.find((s) => s.id === sid);
 export const getStatus = (cid, sid) => getChar(cid)?.statuses.find((s) => s.id === sid);
 
+// The element of a category's skill: chosen per category, otherwise the character's primary element.
+export const skillElement = (char, category) => char?.skillElements?.[category] || char?.element || 'none';
 // A skill's name belongs to its category; parts (subcategories) share it.
 export const skillName = (char, part) => char?.skillNames?.[part.category] || '';
 // "Blazing Strikes · Charge Attack" (or just "Inferno Bloom" for categories without subcategories)

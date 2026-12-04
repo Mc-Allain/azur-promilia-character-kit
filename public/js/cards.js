@@ -1,7 +1,7 @@
 import { h, elBadge, typeBadge } from './util.js';
-import { elOf, sealElOf, CAT, PURPOSE, CATEGORIES } from './constants.js';
+import { elOf, sealElOf, CAT, PURPOSE, CATEGORIES, STRONG, weakTo } from './constants.js';
 import { renderRich, isEmptyHtml, levelCount, makeStatusChip, makeRefChip } from './richtext.js';
-import { skillName, partsOf, lineLabel } from './store.js';
+import { skillName, partsOf, lineLabel, skillElement } from './store.js';
 
 // a seal tag: { seal: 'provide' | 'consume', element }
 const sealChip = (s) => {
@@ -53,6 +53,16 @@ function summaryRow(parts) {
   if (!purposes.length && !seals.size) return null;
   return h('div', { class: 'skill-summary' }, purposes.map(purposePill), [...seals.values()].map(sealChip));
 }
+// "▲ Strong vs … ▼ Weak vs …" for a skill's element
+export function skillMatchup(el) {
+  const strong = STRONG[el] || [];
+  const weak = weakTo(el);
+  if (!strong.length && !weak.length) return h('div', { class: 'matchup skill-matchup muted' }, 'No elemental strengths or weaknesses');
+  return h('div', { class: 'matchup skill-matchup' },
+    h('span', { class: 'mu-label good' }, '▲ Strong vs'), strong.length ? strong.map(elBadge) : h('span', { class: 'muted' }, '—'),
+    h('span', { class: 'mu-label bad' }, '▼ Weak vs'), weak.length ? weak.map(elBadge) : h('span', { class: 'muted' }, '—'));
+}
+
 // One card per category skill: the skill's name once, ONE level selector, then a section per part
 // (subcategory). `parts` defaults to all of the character's parts in that category; pass a single
 // part to show just that part (used by hover cards).
@@ -60,10 +70,11 @@ export function skillCard(char, category, parts = partsOf(char, category), opts 
   let level = opts.level ?? 0;
   const cat = CAT[category];
   const hasSubs = !!cat?.subs.length;
+  const el = skillElement(char, category); // the skill's own element (defaults to the character's primary)
   const root = h('article', {
     class: 'skill-card' + (opts.compact ? ' compact' : ''),
     id: opts.compact ? null : 'skillcat-' + category,
-    style: { '--c': elOf(char.element).color },
+    style: { '--c': elOf(el).color },
   });
   const draw = () => {
     const n = Math.max(1, ...parts.map(levelCount));
@@ -89,8 +100,11 @@ export function skillCard(char, category, parts = partsOf(char, category), opts 
         h('div', {},
           opts.compact ? h('div', { class: 'kicker' }, `${elOf(char.element).icon} ${char.name}`) : null,
           h('div', { class: 'skill-cat' }, cat?.name || category),
-          h('h4', {}, skillName(char, { category }) || 'Untitled skill')),
+          h('h4', {}, skillName(char, { category }) || 'Untitled skill'),
+          h('div', { class: 'badges skill-el' }, elBadge(el))),
         lvSel),
+      // strong / weak comes from the skill's element (characters themselves don't show one)
+      opts.compact ? null : skillMatchup(el),
       opts.compact ? null : summaryRow(parts),
       ...(parts.length ? parts.map(partEl) : [h('p', { class: 'muted' }, 'No parts yet.')]),
     ].filter(Boolean));

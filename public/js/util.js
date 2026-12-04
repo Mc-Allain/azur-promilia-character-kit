@@ -30,8 +30,10 @@ export function selectEl(options, value, onChange, attrs = {}) {
   return s;
 }
 
+// Only a plain input/select/textarea goes in a <label>: a label passes every click inside it
+// on to its first button, which in a rich-text editor is Bold (double-click bolded the word).
 export const field = (label, control, hint) =>
-  h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control, hint ? h('small', { class: 'hint' }, hint) : null);
+  h(/^(INPUT|SELECT|TEXTAREA)$/.test(control?.tagName) ? 'label' : 'div', { class: 'field' },h('span', { class: 'field-label' }, label), control, hint ? h('small', { class: 'hint' }, hint) : null);
 
 export const elBadge = (id) => {
   const e = elOf(id);

@@ -4,13 +4,13 @@
 //   <span class="ref-chip" data-char [data-skill]>    -> link to a character or one of its skills (hover card)
 import { h, showMenu, openModal, selectEl, field } from './util.js';
 import { store, getChar, getSkill, getStatus, skillTitle, partsOf, lineLabel, isArchivedChar, archivedCharLabel, activeCharacters } from './store.js';
-import { elOf, CATEGORIES } from './constants.js';
+import { elOf, EL, ELEMENTS, ANY_SEAL, sealElOf, CATEGORIES } from './constants.js';
 
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI', 'HR', 'SPAN', 'H3', 'H4', 'BLOCKQUOTE']);
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'SVG', 'MATH', 'TEMPLATE', 'NOSCRIPT', 'IMG', 'VIDEO', 'AUDIO']);
-const CHIPS = ['var-chip', 'status-chip', 'ref-chip'];
-const CHIP_ATTRS = ['data-var', 'data-status', 'data-char', 'data-skill', 'data-lines'];
-const CHIP_SEL = '.var-chip,.status-chip,.ref-chip';
+const CHIPS = ['var-chip', 'status-chip', 'ref-chip', 'element-chip'];
+const CHIP_ATTRS = ['data-var', 'data-status', 'data-char', 'data-skill', 'data-lines', 'data-element'];
+const CHIP_SEL = '.var-chip,.status-chip,.ref-chip,.element-chip';
 
 export function sanitize(html) {
   const doc = new DOMParser().parseFromString(`<body>${html || ''}</body>`, 'text/html');
@@ -72,7 +72,16 @@ export function decorateChip(c, ctx = {}, mode = 'view') {
     c.classList.toggle('missing', !st && !hidden);
     c.classList.toggle('archived-ref', hidden);
     c.textContent = st ? st.name || '(unnamed status)' : hidden ? 'Unknown (Archived)' : '(removed status)';
-    if (ch) c.style.setProperty('--c', elOf(ch.element).color);
+    // a status with its own element takes that colour; otherwise the character's
+    if (st?.element) c.style.setProperty('--c', elOf(st.element).color);
+    else if (ch) c.style.setProperty('--c', elOf(ch.element).color);
+  } else if (c.classList.contains('element-chip')) {
+    // an element link: "🔥 Fire" in its colour (stored as an id, so it always shows the current name)
+    const known = !!EL[c.dataset.element] || c.dataset.element === ANY_SEAL.id;
+    const e = sealElOf(c.dataset.element);
+    c.classList.toggle('missing', !known);
+    c.textContent = known ? `${e.icon} ${e.name}` : '(unknown element)';
+    c.style.setProperty('--c', e.color);
   } else if (c.classList.contains('ref-chip')) {
     // a link to an archived character (or its skills): "Unknown (Archived)" — admins see "<Name> (Archived)"
     if (isArchivedChar(c.dataset.char)) {
@@ -106,6 +115,8 @@ export const makeRefChip = (charId, skillId, mode = 'view', lineIds = []) =>
     class: 'ref-chip', 'data-char': charId, 'data-skill': skillId || null,
     'data-lines': skillId && lineIds?.length ? lineIds.join(',') : null,
   }), {}, mode);
+export const makeElementChip = (elementId, mode = 'view') =>
+  decorateChip(h('span', { class: 'element-chip', 'data-element': elementId }), {}, mode);
 export const makeStatusChip = (charId, statusId, mode = 'view') =>
   decorateChip(h('span', { class: 'status-chip', 'data-char': charId, 'data-status': statusId }), {}, mode);
 const makeVarChip = (key, ctx) => decorateChip(h('span', { class: 'var-chip', 'data-var': key }), ctx, 'edit');
@@ -193,6 +204,9 @@ export function createEditor({ html = '', ctx = {}, onChange, placeholder = 'Wri
         onPick: () => insertNode(makeVarChip(v.key, ctx)),
       })), 'Add variables to this skill first (Variables table above).');
     }, 'accent') : null,
+    btn('◈ Element', 'Insert an element (hover shows its strong / weak)', (b) => {
+      showMenu(b, [...ELEMENTS, ANY_SEAL].map((e) => ({ label: `${e.icon} ${e.name}`, onPick: () => insertNode(makeElementChip(e.id, 'edit')) })));
+    }, 'accent'),
     btn('◆ Status', 'Insert a status (name stays in sync)', (b) => {
       const items = [];
       const chars = activeCharacters().sort((a, z) => (a.id === ctx.charId ? -1 : z.id === ctx.charId ? 1 : 0)); // archived characters can't be picked

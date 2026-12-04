@@ -3,7 +3,7 @@ import { ELEMENTS, elOf, sealElOf, ANY_SEAL, KIBO_SKILL_ID, STRONG, weakTo, TYPE
 import {
   store, load, save, removeEntity, api, getChar, getTeam, getSkill, fetchTeam, isAdmin, canEdit, canManageCharacters, canManageTeam,
   pendingFor, skillTitle, partsOf, partSeals, lineLabel, edit, beginEdit, discardEdit, commitEdit, hasUnsaved,
-  isArchivedChar, archivedCharLabel, activeCharacters,
+  isArchivedChar, archivedCharLabel, activeCharacters, skillElement,
 } from './store.js';
 import { createEditor, renderRich, isEmptyHtml, makeRefChip, chooseLines } from './richtext.js';
 import { skillCard } from './cards.js';
@@ -302,7 +302,7 @@ function charTile(c) {
     h('div', { class: 'tile-icon' }, e.icon),
     h('div', { class: 'tile-body' },
       h('div', { class: 'tile-name' }, c.name, c.archived ? h('span', { class: 'archived-badge' }, 'Archived') : null),
-      h('div', { class: 'badges' }, elBadge(c.element), typeBadge(c.type)),
+      h('div', { class: 'badges' }, elBadge(c.element), c.element2 ? elBadge(c.element2) : null, typeBadge(c.type)),
       h('div', { class: 'tile-meta' }, `${CATEGORIES.filter((cat) => partsOf(c, cat.id).length).length} skills`, seals.size ? ' · Seals ' + [...seals].join(' ') : '')));
 }
 
@@ -351,7 +351,7 @@ function viewCharacters() {
     const list = store.db.characters.filter((c) =>
       (charListMode === 'archived' ? c.archived : !c.archived) &&
       (!q || c.name.toLowerCase().includes(q)) &&
-      (!charFilter.element || c.element === charFilter.element) &&
+      (!charFilter.element || c.element === charFilter.element || c.element2 === charFilter.element) &&
       (!charFilter.type || c.type === charFilter.type));
     grid.replaceChildren(...(list.length ? list.map(charTile) : [h('p', { class: 'muted' }, 'No characters match.')]));
   };
@@ -425,8 +425,8 @@ function viewCharacter(id, q) {
     h('div', { class: 'hero-main' },
       h('div', { class: 'crumbs' }, h('a', { href: '#/characters' }, 'Characters'), ' /'),
       h('h1', {}, c.name),
-      h('div', { class: 'badges' }, elBadge(c.element), typeBadge(c.type)),
-      matchup(c.element)),
+      // no strong / weak here: matchups come from each skill's element
+      h('div', { class: 'badges' }, elBadge(c.element), c.element2 ? elBadge(c.element2) : null, typeBadge(c.type))),
     canManageCharacters() ? h('div', { class: 'hero-actions' }, characterArchiveButton(c), h('a', { class: 'btn primary', href: `#/character/${c.id}/edit?tab=${tab}&cat=${cat}` }, '✎ Edit')) : null));
 
   const counts = { status: c.statuses.length, order: c.skillOrder.length, teams: teams.length };
@@ -440,7 +440,9 @@ function viewCharacter(id, q) {
   } else if (tab === 'status') {
     panel.append(c.statuses.length
       ? h('div', { class: 'status-list' }, c.statuses.map((st) =>
-          h('div', { class: 'status-item', style: { '--c': e.color } }, h('h4', {}, '◆ ', st.name), renderRich(st.description, { charId: c.id }))))
+          h('div', { class: 'status-item', style: { '--c': st.element ? elOf(st.element).color : e.color } },
+            h('h4', {}, '◆ ', st.name, st.element ? [' ', elBadge(st.element)] : null),
+            renderRich(st.description, { charId: c.id }))))
       : h('p', { class: 'muted' }, 'No statuses yet.'));
   } else if (tab === 'order') {
     panel.append(c.skillOrder.length ? stepsView(c.skillOrder, () => c.id, 'then') : h('p', { class: 'muted' }, 'No skill order yet.'));
@@ -486,9 +488,16 @@ function editCharacter(id, q) {
   app.append(card('Basics',
     h('div', { class: 'form-grid' },
       field('Name', h('input', { value: c.name, oninput: (e) => { c.name = e.target.value; title.textContent = c.name; save(); } })),
-      field('Element', selectEl(ELEMENTS.map((e) => ({ value: e.id, label: `${e.icon} ${e.name}` })), c.element, (v) => { c.element = v; save(); rerender(); })),
+      field('Element', selectEl(ELEMENTS.map((e) => ({ value: e.id, label: `${e.icon} ${e.name}` })), c.element, (v) => {
+        c.element = v;
+        if (c.element2 === v) c.element2 = ''; // secondary can't equal the primary
+        save(); rerender();
+      })),
+      field('Secondary element', selectEl(
+        [{ value: '', label: '— None —' }, ...ELEMENTS.filter((e) => e.id !== 'none' && e.id !== c.element).map((e) => ({ value: e.id, label: `${e.icon} ${e.name}` }))],
+        c.element2, (v) => { c.element2 = v; save(); }), 'Optional'),
       field('Type', selectEl(TYPES.map((t) => ({ value: t, label: t })), c.type, (v) => { c.type = v; save(); }))),
-    matchup(c.element)));
+    h('p', { class: 'hint' }, 'Strong / weak matchups come from each skill’s element, set per skill category in the Kit tab.')));
 
   const counts = { status: c.statuses.length, order: c.skillOrder.length };
   app.append(tabBar(EDIT_TABS.map(([t, label]) => [t, label, counts[t]]), tab, (t) => go(t), 'char-tabs'));
@@ -505,6 +514,10 @@ function editCharacter(id, q) {
     c.statuses.forEach((st) => stWrap.append(h('div', { class: 'sub-card' },
       h('div', { class: 'row' },
         field('Status name', h('input', { value: st.name, oninput: (e) => { st.name = e.target.value; save(); } })),
+        // the status's own element (optional): colours its ◆ chips and shows as a badge
+        field('Element (optional)', selectEl(
+          [{ value: '', label: '— None —' }, ...ELEMENTS.filter((x) => x.id !== 'none').map((x) => ({ value: x.id, label: `${x.icon} ${x.name}` }))],
+          st.element || '', (v) => { st.element = v; save(); })),
         h('span', { class: 'spacer' }),
         delBtn(() => {
           if (!confirm(`Delete status "${st.name}"?`)) return;
@@ -570,16 +583,25 @@ function categoryEditor(c, cat) {
     ? (unused.length ? selectEl([{ value: '', label: '+ Add part…' }, ...unused.map((x) => ({ value: x, label: x }))], '', (v) => { if (v) addPart(v); }, { class: 'add-part' }) : null)
     : (parts.length ? null : h('button', { type: 'button', class: 'btn sm', onclick: () => addPart('') }, '+ Add description'));
 
+  // the skill's element: "Same as character" (primary) or any element; its strong / weak shows on the skill card
+  const primary = elOf(c.element);
+  const elementSel = selectEl(
+    [{ value: '', label: `Same as character (${primary.icon} ${primary.name})` }, ...ELEMENTS.map((e) => ({ value: e.id, label: `${e.icon} ${e.name}` }))],
+    c.skillElements[cat.id] || '',
+    (v) => { if (v) c.skillElements[cat.id] = v; else delete c.skillElements[cat.id]; save(); rerender(); });
+
   d.append(h('div', { class: 'skill-edit-body' },
-    field('Skill name', h('input', {
-      value: c.skillNames[cat.id] || '', placeholder: `Name of this character's ${cat.name}`,
-      oninput: (e) => {
-        const v = e.target.value;
-        if (v) c.skillNames[cat.id] = v; else delete c.skillNames[cat.id];
-        nameSpan.textContent = v || '— no skill yet —';
-        save();
-      },
-    }), hasSubs ? `Shared by every part: ${cat.subs.join(', ')}.` : null),
+    h('div', { class: 'form-grid' },
+      field('Skill name', h('input', {
+        value: c.skillNames[cat.id] || '', placeholder: `Name of this character's ${cat.name}`,
+        oninput: (e) => {
+          const v = e.target.value;
+          if (v) c.skillNames[cat.id] = v; else delete c.skillNames[cat.id];
+          nameSpan.textContent = v || '— no skill yet —';
+          save();
+        },
+      }), hasSubs ? `Shared by every part: ${cat.subs.join(', ')}.` : null),
+      field('Element', elementSel, 'Strong / weak on the skill card follow this element.')),
     h('div', { class: 'stack' }, parts.map((s) => partEditor(c, s, cat))),
     addCtl));
   return d;
@@ -625,7 +647,8 @@ function partEditor(c, s, cat) {
 
   const ctx = { charId: c.id, skill: s };
   const sealEls = [...ELEMENTS.filter((e) => e.id !== 'none'), ANY_SEAL].map((e) => ({ value: e.id, label: `${e.icon} ${e.name}` }));
-  const defaultEl = c.element === 'none' ? 'fire' : c.element;
+  const skEl = skillElement(c, cat.id);
+  const defaultEl = skEl === 'none' ? 'fire' : skEl; // new seal tags default to the skill's element
 
   const removeBtn = (fn, title) => h('button', { type: 'button', class: 'btn icon danger', title, onclick: () => { fn(); save(); rerender(); } }, '✕');
   // purpose tag: [Purpose ▾] [✕]
@@ -806,7 +829,9 @@ async function viewTeam(id) {
   // archived members are left out of the team calculations (their kit is hidden)
   const members = t.members.filter((mid) => !isArchivedChar(mid)).map(getChar).filter(Boolean);
   const archivedMembers = t.members.filter(isArchivedChar);
-  const strong = [...new Set(members.flatMap((m) => STRONG[m.element]))];
+  // strong vs comes from the members' SKILL elements (each category's skill that exists)
+  const strong = [...new Set(members.flatMap((m) =>
+    CATEGORIES.filter((cat) => partsOf(m, cat.id).length).flatMap((cat) => STRONG[skillElement(m, cat.id)] || [])))];
   if (canEdit()) app.append(pendingBanner('team', t.id) || '');
   app.append(archivedBanner(t) || '');
   app.append(h('div', { class: 'page-head' },
@@ -816,7 +841,7 @@ async function viewTeam(id) {
     canManageTeam(t) ? h('a', { class: 'btn primary', href: `#/team/${t.id}/edit` }, '✎ Edit') : null));
   app.append(card('Members',
     h('div', { class: 'grid' }, members.map(charTile), archivedMembers.map(archivedTile)),
-    h('div', { class: 'matchup' }, h('span', { class: 'mu-label good' }, '▲ Team hits super-effectively'), strong.length ? strong.map(elBadge) : h('span', { class: 'muted' }, '—'))));
+    h('div', { class: 'matchup' }, h('span', { class: 'mu-label good' }, '▲ Team skills hit super-effectively'), strong.length ? strong.map(elBadge) : h('span', { class: 'muted' }, '—'))));
   app.append(card('Seal Synergy', sealSynergy(members)));
   if (!isEmptyHtml(t.notes)) app.append(card('Notes', renderRich(t.notes, {})));
   const rot = h('div', { class: 'rot' });
@@ -905,11 +930,14 @@ function viewElements() {
     h('p', { class: 'hint' }, '▲ attacker is strong against the defender · ▼ attacker is weak against the defender · Non-Elemental has no strengths or weaknesses.')));
   app.append(h('div', { class: 'grid' }, ELEMENTS.map((e) =>
     h('div', { class: 'card el-card', style: { '--c': e.color } }, h('h3', {}, `${e.icon} ${e.name}`), matchup(e.id),
-      h('div', { class: 'tile-meta' }, `${activeCharacters().filter((c) => c.element === e.id).length} characters`)))));
+      h('div', { class: 'tile-meta' }, `${activeCharacters().filter((c) => c.element === e.id || c.element2 === e.id).length} characters`)))));
 }
 
 /* ================= boot ================= */
 document.addEventListener('click', (e) => {
+  // an element link opens the Elements page (not while editing text)
+  const el = e.target.closest('.element-chip');
+  if (el && !el.closest('[contenteditable="true"]')) { location.hash = '#/elements'; return; }
   const c = e.target.closest('.ref-chip');
   // links to removed characters, or archived ones you can't see, go nowhere
   if (!c || c.closest('[contenteditable="true"]') || c.classList.contains('missing') || !getChar(c.dataset.char)) return;
