@@ -131,26 +131,29 @@ export function normalize(db) {
   const stub = (c) => c && c.archived && c.name === undefined;
   db.archivedCharacterIds = db.characters.filter(stub).map((c) => c.id);
   db.characters = db.characters.filter((c) => !stub(c));
-  for (const c of db.characters) {
-    c.statuses ??= []; c.skills ??= [];
-    c.statuses.forEach((st) => { st.element ??= ''; }); // optional status element
-    c.overview ??= ''; c.element ??= 'none'; c.type ??= 'Explosion';
-    c.skillNames = c.skillNames && typeof c.skillNames === 'object' ? c.skillNames : {};
-    c.skillElements = c.skillElements && typeof c.skillElements === 'object' ? c.skillElements : {}; // per category; missing = primary
-    c.element2 ??= ''; // optional secondary element
-    c.skillOrder = (Array.isArray(c.skillOrder) ? c.skillOrder : []).map((s, i) => upgradeStep(s, i, 'o'));
-    for (const s of c.skills) {
-      s.variables ??= []; s.subcategory ??= '';
-      if (s.category === 'flash' && s.subcategory === 'Just Guard') s.subcategory = 'Just Parry/Just Guard'; // renamed 2026-12-03
-      s.lines = upgradeLines(s);
-      delete s.description; delete s.effects;
-      for (const v of s.variables) {
-        v.values = Array.isArray(v.values) ? v.values : String(v.values ?? '').split(LEVEL_SEP).map((x) => x.trim()).filter(Boolean);
-      }
-    }
-  }
+  db.characters.forEach(normalizeCharacter);
   db.teams.forEach(normalizeTeam);
   return db;
+}
+
+// fills in every field a character needs (also used for new, never-saved drafts)
+function normalizeCharacter(c) {
+  c.statuses ??= []; c.skills ??= [];
+  c.statuses.forEach((st) => { st.element ??= ''; }); // optional status element
+  c.overview ??= ''; c.element ??= 'none'; c.type ??= 'Explosion';
+  c.skillNames = c.skillNames && typeof c.skillNames === 'object' ? c.skillNames : {};
+  c.skillElements = c.skillElements && typeof c.skillElements === 'object' ? c.skillElements : {}; // per category; missing = primary
+  c.element2 ??= ''; // optional secondary element
+  c.skillOrder = (Array.isArray(c.skillOrder) ? c.skillOrder : []).map((s, i) => upgradeStep(s, i, 'o'));
+  for (const s of c.skills) {
+    s.variables ??= []; s.subcategory ??= '';
+    if (s.category === 'flash' && s.subcategory === 'Just Guard') s.subcategory = 'Just Parry/Just Guard'; // renamed 2026-12-03
+    s.lines = upgradeLines(s);
+    delete s.description; delete s.effects;
+    for (const v of s.variables) {
+      v.values = Array.isArray(v.values) ? v.values : String(v.values ?? '').split(LEVEL_SEP).map((x) => x.trim()).filter(Boolean);
+    }
+  }
 }
 
 export async function load() {
@@ -181,6 +184,8 @@ export function beginEdit(kind, id, newEntity = null) {
   if (i < 0 && !newEntity) return null;
   const original = i >= 0 ? list[i] : null;
   const draft = clone(original || newEntity);
+  // a new draft gets the same defaults as loaded ones (e.g. skillElements), or its editor tabs break
+  if (!original) (kind === 'team' ? normalizeTeam : normalizeCharacter)(draft);
   if (i >= 0) list[i] = draft; else list.push(draft);
   edit.session = { kind, id, original, isNew: !original, dirty: false };
   setStatus(original ? '' : 'New — not saved yet', 'pending');

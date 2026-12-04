@@ -533,7 +533,7 @@ function editCharacter(id, q) {
     panel.append(
       h('p', { class: 'hint' }, 'Statuses are named after this kit (e.g. "Ignition"). Renaming one updates every place it is referenced. Description lines can be marked "While ◆ status".'),
       stWrap,
-      h('button', { type: 'button', class: 'btn', onclick: () => { c.statuses.push({ id: uid('st'), name: 'New Status', description: '' }); save(); rerender(); } }, '+ Add status'));
+      h('button', { type: 'button', class: 'btn', onclick: () => { c.statuses.push({ id: uid('st'), name: 'New Status', description: '', element: '' }); save(); rerender(); } }, '+ Add status'));
   } else {
     panel.append(
       h('p', { class: 'hint' }, 'The order to use this character\'s skills/attacks. “+ AND” uses several skills together as one move (they share the tags). “+ OR” adds an alternative option with its own skills, tags and description. The step note (optional) applies to the whole step.'),
