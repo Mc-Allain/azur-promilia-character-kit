@@ -1,6 +1,6 @@
 // Hover cards for reference, status and variable chips anywhere on the page.
 import { h, elBadge } from './util.js';
-import { getChar, getSkill, getStatus, skillTitle } from './store.js';
+import { getChar, getSkill, getStatus, skillTitle, edit } from './store.js';
 import { skillCard, charMini, skillMatchup } from './cards.js';
 import { EL, ANY_SEAL } from './constants.js';
 import { renderRich } from './richtext.js';
@@ -19,6 +19,8 @@ export function initPopover() {
   document.body.append(pop);
   document.addEventListener('mouseover', (e) => {
     if (pop.contains(e.target)) return;
+    // no hover cards while editing a character or team (they get in the way); back after Save / Cancel
+    if (edit.session) { if (cur) hidePopover(); return; }
     const c = e.target.closest?.(SEL);
     if (!c || c === cur) return;
     const content = build(c);
