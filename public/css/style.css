@@ -322,7 +322,7 @@ h4.sec { font-size: 12.5px; text-transform: uppercase; letter-spacing: .8px; col
 .el-card h3 { color: var(--c); margin-bottom: 6px; }
 
 /* popover, menu, modal */
-.popover { position: fixed; z-index: 100; width: max-content; max-width: min(400px, calc(100vw - 16px)); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,.55); padding: 12px 14px; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.popover { position: fixed; z-index: 100; width: max-content; max-width: min(400px, calc(100vw - 16px)); max-height: min(420px, 70vh); overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,.55); padding: 12px 14px; opacity: 0; pointer-events: none; transition: opacity .12s; }
 .popover.show { opacity: 1; pointer-events: auto; }
 .popover .skill-card { background: transparent; border: 0; padding: 0; }
 .popover h4 { margin: 2px 0 6px; }
