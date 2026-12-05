@@ -6,13 +6,18 @@ import { EL, ANY_SEAL } from './constants.js';
 import { renderRich } from './richtext.js';
 
 const SEL = '.ref-chip,.status-chip,.var-chip,.element-chip';
-let pop, hideT, cur;
+const SHOW_DELAY = 1000; // ms the mouse must rest on a link before its card opens
+let pop, hideT, showT, cur, pending;
 
+const cancelShow = () => { clearTimeout(showT); pending = null; };
+// closes the open card only: a link the mouse has just moved onto keeps its pending timer
+const closeCard = () => { pop?.classList.remove('show'); cur = null; };
+// closes everything, pending cards too (page change, scroll)
 export function hidePopover() {
-  pop?.classList.remove('show');
-  cur = null;
+  cancelShow();
+  closeCard();
 }
-const schedule = () => { clearTimeout(hideT); hideT = setTimeout(hidePopover, 160); };
+const schedule = () => { clearTimeout(hideT); hideT = setTimeout(closeCard, 160); };
 
 export function initPopover() {
   pop = h('div', { class: 'popover', onmouseenter: () => clearTimeout(hideT), onmouseleave: schedule });
@@ -22,18 +27,27 @@ export function initPopover() {
     // no hover cards while editing a character or team (they get in the way); back after Save / Cancel
     if (edit.session) { if (cur) hidePopover(); return; }
     const c = e.target.closest?.(SEL);
-    if (!c || c === cur) return;
-    const content = build(c);
-    if (!content) return;
-    clearTimeout(hideT);
-    cur = c;
-    pop.replaceChildren(content);
-    pop.classList.add('show');
-    place(c);
+    if (!c || c === cur || c === pending) return;
+    // wait a second before opening; leaving the link first cancels it
+    cancelShow();
+    pending = c;
+    showT = setTimeout(() => {
+      pending = null;
+      if (!c.isConnected || edit.session) return;
+      const content = build(c);
+      if (!content) return;
+      clearTimeout(hideT);
+      cur = c;
+      pop.replaceChildren(content);
+      pop.classList.add('show');
+      place(c);
+    }, SHOW_DELAY);
   });
   document.addEventListener('mouseout', (e) => {
     const c = e.target.closest?.(SEL);
-    if (c && c === cur && !c.contains(e.relatedTarget)) schedule();
+    if (!c || c.contains(e.relatedTarget)) return;
+    if (c === pending) cancelShow();
+    if (c === cur) schedule();
   });
   window.addEventListener('scroll', hidePopover, { passive: true });
 }
