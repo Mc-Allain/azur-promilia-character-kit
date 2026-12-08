@@ -59,6 +59,14 @@ If the hosted Postgres is an older major version than 18 and the import complain
 
 Changing `ADMIN_PASSWORD` later doesn't change an existing account. Use **Users → Reset password** for that.
 
+### Forgot a password (even the Master Admin's)
+Accounts have no email, so there's no reset link on the login page. Anyone with database access can reset a password from the project folder:
+```powershell
+npm run reset-password                  # list the accounts
+npm run reset-password -- <username>    # type the new password twice (hidden)
+```
+It uses `DATABASE_URL` from `.env`; to reset the live site, run it with the Neon `DATABASE_URL`. The account is logged out everywhere afterwards.
+
 ## Structure
 
 | Path | What |
