@@ -690,7 +690,7 @@ function partEditor(c, s, cat) {
         (v) => { line.statusId = v; save(); }, { class: 'line-status', title: 'Only applies while this status is active' }),
       moveBtns(s.lines, j),
       delBtn(() => { s.lines.splice(j, 1); save(); rerender(); }, 'Delete line')),
-    createEditor({ html: line.text, ctx, vars: true, placeholder: j ? 'Another sentence or effect — {x} inserts a multiplier' : 'Describe this part — {x} inserts a multiplier', onChange: (v) => { line.text = v; save(); } }))));
+    createEditor({ html: line.text, ctx, vars: true, onNewVariable: () => { save(); rerender(); }, placeholder: j ? 'Another sentence or effect — {x} inserts a multiplier' : 'Describe this part — {x} inserts a multiplier', onChange: (v) => { line.text = v; save(); } }))));
 
   return h('div', { class: 'sub-card part-edit' },
     head,

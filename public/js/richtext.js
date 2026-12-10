@@ -2,9 +2,9 @@
 //   <span class="var-chip" data-var="key">            -> interpolated skill variable (multiplier per level)
 //   <span class="status-chip" data-char data-status>  -> dynamic status name (renames propagate)
 //   <span class="ref-chip" data-char [data-skill]>    -> link to a character or one of its skills (hover card)
-import { h, showMenu, openModal, selectEl, field } from './util.js';
+import { h, uid, showMenu, openModal, selectEl, field } from './util.js';
 import { store, getChar, getSkill, getStatus, skillTitle, skillSlots, lineLabel, isArchivedChar, archivedCharLabel, activeCharacters } from './store.js';
-import { elOf, EL, ELEMENTS, ANY_SEAL, sealElOf, CATEGORIES, CAT } from './constants.js';
+import { elOf, EL, ELEMENTS, ANY_SEAL, sealElOf, CATEGORIES, CAT, LEVEL_SEP } from './constants.js';
 
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI', 'HR', 'SPAN', 'H3', 'H4', 'BLOCKQUOTE']);
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'SVG', 'MATH', 'TEMPLATE', 'NOSCRIPT', 'IMG', 'VIDEO', 'AUDIO']);
@@ -131,7 +131,8 @@ export function renderRich(html, ctx = {}) {
 
 /* ---------- editor ---------- */
 // ctx: { charId, skill } — skill enables variable insertion.
-export function createEditor({ html = '', ctx = {}, onChange, placeholder = 'Write…', vars = false }) {
+// onNewVariable: called after "Make this a variable" adds one to ctx.skill (so the Variables table can refresh).
+export function createEditor({ html = '', ctx = {}, onChange, placeholder = 'Write…', vars = false, onNewVariable }) {
   const area = h('div', { class: 'editor-area rich', contenteditable: 'true', 'data-placeholder': placeholder });
   area.innerHTML = sanitize(html);
   decorate(area, ctx, 'edit');
@@ -170,6 +171,24 @@ export function createEditor({ html = '', ctx = {}, onChange, placeholder = 'Wri
     saved = r.cloneRange();
     emit();
   };
+  // the highlighted plain text in this box ('' if nothing, several lines, or it includes a link / chip)
+  const selectedText = () => {
+    if (!saved || saved.collapsed || !area.contains(saved.commonAncestorContainer)) return '';
+    if (saved.cloneContents().querySelector(CHIP_SEL)) return '';
+    const text = saved.toString().trim();
+    return text && !/[\r\n]/.test(text) && text.length <= 200 ? text : '';
+  };
+  // "Make this a variable": a new variable (next free key m1, m2, …) whose levels come from the
+  // highlighted text ("180% | 198%" → two levels); the text is replaced by its {key} chip
+  const makeVariable = (text) => {
+    const s = ctx.skill;
+    let n = s.variables.length + 1;
+    while (s.variables.some((v) => v.key === 'm' + n)) n++;
+    const key = 'm' + n;
+    s.variables.push({ id: uid('v'), key, label: '', values: text.split(LEVEL_SEP).map((x) => x.trim()).filter(Boolean) });
+    insertNode(makeVarChip(key, ctx));
+    onNewVariable?.();
+  };
 
   area.addEventListener('keyup', remember);
   area.addEventListener('mouseup', remember);
@@ -197,13 +216,24 @@ export function createEditor({ html = '', ctx = {}, onChange, placeholder = 'Wri
     btn('1.', 'Numbered list', () => exec('insertOrderedList')),
     btn('―', 'Insert divider', () => exec('insertHorizontalRule')),
     h('span', { class: 'tb-sep' }),
-    vars ? btn('{x} Variable', 'Insert an interpolated multiplier from this skill', (b) => {
+    vars ? btn('{x} Variable', 'Insert a multiplier from this skill, or highlight a value and make it a variable', (b) => {
       const list = ctx.skill?.variables || [];
-      showMenu(b, list.map((v) => ({
+      const picked = ctx.skill ? selectedText() : '';
+      const items = [];
+      if (picked) {
+        items.push({
+          label: `＋ Make "${picked.length > 30 ? picked.slice(0, 30) + '…' : picked}" a variable`,
+          sub: `New variable from the highlighted text (levels: separate with ${LEVEL_SEP})`,
+          onPick: () => makeVariable(picked),
+        });
+        if (list.length) items.push({ header: 'Existing variables' });
+      }
+      items.push(...list.map((v) => ({
         label: `{${v.key}}`,
         sub: `${v.label || ''}${v.values.length ? ' — ' + v.values.join(' / ') : ''}`,
         onPick: () => insertNode(makeVarChip(v.key, ctx)),
-      })), 'Add variables to this skill first (Variables table above).');
+      })));
+      showMenu(b, items, 'Highlight a value in the text to make it a variable, or add one in the Variables table above.');
     }, 'accent') : null,
     btn('◈ Element', 'Insert an element (hover shows its strong / weak)', (b) => {
       showMenu(b, [...ELEMENTS, ANY_SEAL].map((e) => ({ label: `${e.icon} ${e.name}`, onPick: () => insertNode(makeElementChip(e.id, 'edit')) })));
